@@ -20,7 +20,7 @@ permissions:
 jobs:
   bump:
     if: github.repository == 'sky-cloak/locke'
-    runs-on: ubuntu-latest
+    runs-on: skycloak
     steps:
       - uses: actions/checkout@v4
         with:
