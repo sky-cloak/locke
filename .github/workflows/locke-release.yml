@@ -19,7 +19,7 @@ permissions:
 jobs:
   release:
     if: github.repository == 'sky-cloak/locke'
-    runs-on: ubuntu-latest
+    runs-on: skycloak-docker
     env:
       IMAGE: ghcr.io/sky-cloak/locke
     steps:

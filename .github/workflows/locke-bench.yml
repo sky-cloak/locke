@@ -20,7 +20,7 @@ permissions:
 jobs:
   bench:
     if: github.repository == 'sky-cloak/locke'
-    runs-on: ubuntu-latest
+    runs-on: skycloak-docker
     steps:
       - uses: actions/checkout@v4
 

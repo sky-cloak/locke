@@ -20,7 +20,7 @@ permissions:
 jobs:
   rebase:
     if: github.repository == 'sky-cloak/locke'
-    runs-on: ubuntu-latest
+    runs-on: skycloak
     steps:
       - name: Checkout Locke main (full history)
         uses: actions/checkout@v4
