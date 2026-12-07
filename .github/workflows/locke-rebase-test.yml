@@ -53,11 +53,15 @@ jobs:
           echo "Latest upstream Keycloak release: ${LATEST}"
           echo "target=${LATEST}" >> "$GITHUB_OUTPUT"
           git fetch upstream "refs/tags/${LATEST}:refs/tags/${LATEST}" 2>/dev/null
+          # Returning upstream workflow files are not a conflict: Locke deletes them.
+          DROP="$(mktemp)"
+          cp scripts/drop-upstream-workflows.sh "$DROP"
           git rebase "${LATEST}"
           if [ $? -eq 0 ]; then echo "result=clean" >> "$GITHUB_OUTPUT"; exit 0; fi
           # Replay the patch; auto-resolve any non-patch-source conflict (keep ours) and
           # only flag a conflict that lands in the Redis patch source itself.
           for _ in $(seq 1 100); do
+            bash "$DROP" >/dev/null
             CONFLICTS="$(git diff --name-only --diff-filter=U)"
             [ -z "$CONFLICTS" ] && break
             REAL="$(echo "$CONFLICTS" | grep -E "$CARE_RE")"
