@@ -40,14 +40,36 @@ git checkout "${WORK}"
 git reset --soft "${BASE}"
 git commit -q -m "Locke patch set (squashed for ${TARGET})"
 
+# Keep a copy outside the work tree: a rebase in progress rewrites scripts/.
+DROP_WORKFLOWS="$(mktemp)"
+cp scripts/drop-upstream-workflows.sh "${DROP_WORKFLOWS}"
+
 log "rebasing onto ${TARGET}"
 if ! git rebase --onto "${TARGET}" "${BASE}" "${WORK}"; then
+  # Upstream changes to workflow files Locke deleted show up as modify/delete
+  # conflicts. They are not real conflicts: drop those files and carry on.
+  while [ -n "$(git diff --name-only --diff-filter=U)" ]; do
+    bash "${DROP_WORKFLOWS}" >/dev/null
+    [ -n "$(git diff --name-only --diff-filter=U)" ] && break
+    if ! GIT_EDITOR=true git rebase --continue >/tmp/locke-rebase-continue.log 2>&1; then
+      # A later commit may conflict again; the next pass handles that.
+      [ -n "$(git diff --name-only --diff-filter=U)" ] && continue
+      echo "::ERROR:: git rebase --continue failed without conflicts:"
+      sed 's/^/  /' /tmp/locke-rebase-continue.log
+      exit 2
+    fi
+  done
+fi
+if [ -d "$(git rev-parse --git-path rebase-merge)" ] || [ -d "$(git rev-parse --git-path rebase-apply)" ]; then
   echo "::CONFLICT:: rebase hit conflicts in:"
   git diff --name-only --diff-filter=U | sed 's/^/  /'
   echo "Resolve each, 'git add' them, run 'git rebase --continue', then re-run the"
   echo "build steps (steps 'bump' + 'compile' + 'dist' below) by hand or re-invoke after committing."
   exit 3
 fi
+
+log "dropping upstream workflow files that came back with the rebase"
+bash "${DROP_WORKFLOWS}"
 
 log "bumping model/redis/pom.xml parent version to ${TARGET}"
 # Bump the <version> inside the <parent> block, independent of child-element order
