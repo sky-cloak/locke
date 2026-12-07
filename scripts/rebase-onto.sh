@@ -51,7 +51,13 @@ if ! git rebase --onto "${TARGET}" "${BASE}" "${WORK}"; then
   while [ -n "$(git diff --name-only --diff-filter=U)" ]; do
     bash "${DROP_WORKFLOWS}" >/dev/null
     [ -n "$(git diff --name-only --diff-filter=U)" ] && break
-    GIT_EDITOR=true git rebase --continue >/dev/null 2>&1 || true
+    if ! GIT_EDITOR=true git rebase --continue >/tmp/locke-rebase-continue.log 2>&1; then
+      # A later commit may conflict again; the next pass handles that.
+      [ -n "$(git diff --name-only --diff-filter=U)" ] && continue
+      echo "::ERROR:: git rebase --continue failed without conflicts:"
+      sed 's/^/  /' /tmp/locke-rebase-continue.log
+      exit 2
+    fi
   done
 fi
 if [ -d "$(git rev-parse --git-path rebase-merge)" ] || [ -d "$(git rev-parse --git-path rebase-apply)" ]; then
