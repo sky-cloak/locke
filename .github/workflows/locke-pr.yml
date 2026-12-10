@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build-test:
-    runs-on: ubuntu-latest
+    runs-on: skycloak
     steps:
       - uses: actions/checkout@v4
       - name: Set up JDK 21
@@ -29,7 +29,8 @@ jobs:
   # run against the Redis backend. Any provider disabled-without-replacement or
   # behavioral divergence goes red here instead of reaching a user.
   conformance:
-    runs-on: ubuntu-latest
+    # Needs Docker. Dependabot and fork PRs stay on the isolated pool.
+    runs-on: ${{ (github.actor == 'dependabot[bot]' || github.event.pull_request.head.repo.full_name != github.repository) && 'skycloak' || 'skycloak-docker' }}
     services:
       redis:
         image: redis:7
@@ -49,7 +50,7 @@ jobs:
         run: ./mvnw -pl testsuite/model -B test -Pjpa+redis
 
   benchmark:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.actor == 'dependabot[bot]' || github.event.pull_request.head.repo.full_name != github.repository) && 'skycloak' || 'skycloak-docker' }}
     needs: build-test
     steps:
       - uses: actions/checkout@v4

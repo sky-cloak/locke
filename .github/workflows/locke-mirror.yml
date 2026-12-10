@@ -18,7 +18,7 @@ permissions:
 jobs:
   mirror:
     if: github.repository == 'sky-cloak/locke'
-    runs-on: ubuntu-latest
+    runs-on: skycloak
     env:
       SRC: ghcr.io/sky-cloak/locke
       QUAY_DEST: quay.io/skycloak/locke
