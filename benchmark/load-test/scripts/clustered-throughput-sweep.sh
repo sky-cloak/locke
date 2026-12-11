@@ -44,27 +44,41 @@ extract_rps(){
 verify_cluster(){
   # A3 only: confirm a 3-member JGroups view formed. ISPN000094 logs the view.
   local proj="$1"
+  shift
   log "verifying 3-node cluster for $proj ..."
   for i in $(seq 1 24); do
     local view
     # Infinispan logs: "ISPN000094: Received new cluster view ... (3) [node-a, node-b, node-c]"
     # Node IDs are container-hostname based, so match on the "(N) [" member count.
-    view=$(docker compose -p "$proj" logs keycloak1 2>/dev/null | grep -E "ISPN000094.*Received new cluster view" | tail -1 || true)
+    view=$("$@" logs keycloak1 2>/dev/null | grep -E "ISPN000094.*Received new cluster view" | tail -1 || true)
     if echo "$view" | grep -qE "\(3\) \["; then
       log "cluster OK (3 members): $view"; return 0
     fi
     sleep 5
   done
   log "WARN: could not confirm 3-member view from logs (continuing; check $OUT/a3-cluster.log)"
-  docker compose -p "$proj" logs keycloak1 2>/dev/null | grep -E "ISPN000094|ISPN000093" > "$OUT/a3-cluster.log" || true
+  "$@" logs keycloak1 2>/dev/null | grep -E "ISPN000094|ISPN000093" > "$OUT/a3-cluster.log" || true
   return 0
 }
 
-run_stack(){
-  local stack="$1" file="$2" port="$3" proj="$4" verify="$5"
+run_stack() (
+  stack="$1" file="$2" port="$3" proj="$4" verify="$5"
+  if [ -n "${BENCHMARK_PROJECT_SUFFIX:-}" ]; then
+    proj="$proj-$BENCHMARK_PROJECT_SUFFIX"
+    # Allocate the published port at startup. Keycloak gets it from the proxy headers.
+    export BENCHMARK_LB_BIND=127.0.0.1::80 BENCHMARK_HOSTNAME=0.0.0.0
+  fi
+  compose=(docker compose -p "$proj" -f "$COMPOSE/$file")
+  cleanup() { "${compose[@]}" down -v --remove-orphans >/dev/null 2>&1 || true; }
+  cleanup
+  trap cleanup EXIT
+  "${compose[@]}" up -d
+  if [ -n "${BENCHMARK_PROJECT_SUFFIX:-}" ]; then
+    binding=$("${compose[@]}" port nginx 80)
+    port="${binding##*:}"
+    [[ "$port" =~ ^[1-9][0-9]*$ ]] || { log "FATAL: $stack has no published nginx port"; exit 1; }
+  fi
   log "=== STACK $stack ($file) port $port ==="
-  docker compose -f "$COMPOSE/$file" down -v --remove-orphans >/dev/null 2>&1 || true
-  docker compose -f "$COMPOSE/$file" up -d
   # wait for LB to serve master realm (cluster nodes behind it)
   local ready=0
   for i in $(seq 1 96); do
@@ -73,14 +87,14 @@ run_stack(){
     fi
     sleep 5
   done
-  [ "$ready" = 1 ] || { log "FATAL: $stack not ready"; docker compose -f "$COMPOSE/$file" logs --tail=40 keycloak1 > "$OUT/$stack-boot-fail.log" 2>&1; docker compose -f "$COMPOSE/$file" down -v >/dev/null 2>&1; return 1; }
+  [ "$ready" = 1 ] || { log "FATAL: $stack not ready"; "${compose[@]}" logs --tail=40 keycloak1 > "$OUT/$stack-boot-fail.log" 2>&1; exit 1; }
   # bench-kcb realm imported?
   for i in $(seq 1 30); do
     curl -fsS --max-time 5 "http://localhost:$port/realms/bench-kcb/.well-known/openid-configuration" >/dev/null 2>&1 && { log "bench-kcb realm ready"; break; }
     sleep 3
   done
-  [ "$verify" = "yes" ] && verify_cluster "$proj"
-  docker compose -f "$COMPOSE/$file" ps > "$OUT/$stack-containers.txt"
+  [ "$verify" = "yes" ] && verify_cluster "$proj" "${compose[@]}"
+  "${compose[@]}" ps > "$OUT/$stack-containers.txt"
 
   for ups in $LOADS; do
     log "$stack load=$ups ups, ${MEAS}s ..."
@@ -89,9 +103,7 @@ run_stack(){
     echo -e "$stack\t$ups\t$(echo "$r" | cut -d'|' -f1)\t$(echo "$r" | cut -d'|' -f2)\t$(echo "$r" | cut -d'|' -f3)" >> "$SUMMARY"
     log "$stack@$ups -> $(echo "$r" | cut -d'|' -f1) rps, $(echo "$r" | cut -d'|' -f2) errors"
   done
-  docker compose -f "$COMPOSE/$file" down -v --remove-orphans >/dev/null 2>&1 || true
-  log "$stack torn down"
-}
+)
 
 run_stack A3 A3-ispn-3pod.yml 18083 bench-a3-ispn-3pod yes
 run_stack B3 B3-redis-3pod.yml 18084 bench-b3-redis-3pod no

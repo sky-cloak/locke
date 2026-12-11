@@ -12,8 +12,21 @@ permissions:
   pull-requests: write
 
 jobs:
+  script-tests:
+    # Public pool; Dependabot and fork pull requests use GitHub-hosted runners.
+    runs-on: ${{ (github.actor == 'dependabot[bot]' || github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || 'skycloak-public' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the workflow drop script
+        run: bash scripts/drop-upstream-workflows_test.sh
+      - name: Test the rebase script and the daily rebase step
+        run: bash scripts/rebase-onto_test.sh
+      - name: Test benchmark project and port selection
+        run: bash benchmark/load-test/scripts/clustered-throughput-sweep_test.sh
+
   build-test:
-    runs-on: ubuntu-latest
+    # Public pool; Dependabot and fork pull requests use GitHub-hosted runners.
+    runs-on: ${{ (github.actor == 'dependabot[bot]' || github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || 'skycloak-public' }}
     steps:
       - uses: actions/checkout@v4
       - name: Set up JDK 21
@@ -29,12 +42,13 @@ jobs:
   # run against the Redis backend. Any provider disabled-without-replacement or
   # behavioral divergence goes red here instead of reaching a user.
   conformance:
-    runs-on: ubuntu-latest
+    # Public pool; Dependabot and fork pull requests use GitHub-hosted runners.
+    runs-on: ${{ (github.actor == 'dependabot[bot]' || github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || 'skycloak-public' }}
     services:
       redis:
         image: redis:7
         ports:
-          - 6379:6379
+          - 6379
     steps:
       - uses: actions/checkout@v4
       - name: Set up JDK 21
@@ -46,11 +60,18 @@ jobs:
       - name: Build testsuite deps
         run: ./mvnw -pl testsuite/model -am -B -DskipTests install
       - name: Run jpa+redis conformance gate
-        run: ./mvnw -pl testsuite/model -B test -Pjpa+redis
+        run: |
+          ./mvnw -pl testsuite/model -B test -Pjpa+redis \
+          -Dkeycloak.connectionsRedis.url=redis://localhost:${{ job.services.redis.ports['6379'] }}
 
   benchmark:
-    runs-on: ubuntu-latest
+    # Public pool; Dependabot and fork pull requests use GitHub-hosted runners.
+    runs-on: ${{ (github.actor == 'dependabot[bot]' || github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || 'skycloak-public' }}
     needs: build-test
+    env:
+      BENCHMARK_PROJECT_SUFFIX: ${{ github.run_id }}-${{ github.run_attempt }}
+      # Unique per run so jobs sharing a Docker daemon do not overwrite each other's image.
+      KEYCLOAK_IMAGE: localhost:5011/keycloak:999.0.0-redis-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v4
 
@@ -66,7 +87,7 @@ jobs:
           DIST_FILE="$(basename "$(ls quarkus/dist/target/keycloak-*.tar.gz)")"
           docker build quarkus/container \
             --build-arg KEYCLOAK_DIST="$DIST_FILE" \
-            -t localhost:5011/keycloak:999.0.0-redis-iter7
+            -t "$KEYCLOAK_IMAGE"
 
       - name: Run clustered parity sweep (short)
         run: |
@@ -87,8 +108,12 @@ jobs:
               echo '```'
               echo ""
               echo "_Short single-host CI sweep, directional, not a release number._"
-            } > /tmp/pr-comment.md
-            gh pr comment "${{ github.event.pull_request.number }}" --body-file /tmp/pr-comment.md
+            } > "$RUNNER_TEMP/pr-comment.md"
+            gh pr comment "${{ github.event.pull_request.number }}" --body-file "$RUNNER_TEMP/pr-comment.md"
           else
             gh pr comment "${{ github.event.pull_request.number }}" --body "Benchmark produced no parity file. Check the workflow logs."
           fi
+
+      - name: Remove the benchmark image
+        if: always()
+        run: docker image rm -f "$KEYCLOAK_IMAGE" || true
