@@ -133,8 +133,8 @@ jobs:
             echo '```'
             echo ""
             echo "Resolve locally: \`git fetch upstream --tags && git rebase ${TARGET}\`."
-          } > /tmp/issue-body.md
+          } > "$RUNNER_TEMP/issue-body.md"
           gh api -X POST "repos/${GITHUB_REPOSITORY}/issues" \
             -f title="Rebase conflict onto Keycloak ${TARGET} ($(date -u +%Y-%m-%d))" \
-            -F body=@/tmp/issue-body.md \
+            -F body=@"$RUNNER_TEMP/issue-body.md" \
             -f 'labels[]=rebase-conflict' >/dev/null

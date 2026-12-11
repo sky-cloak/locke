@@ -91,4 +91,32 @@ run_daily_rebase conflict
 grep -qx 'model/redis/cache.txt' "$RUNNER_TEMP/conflict.txt" \
   || { echo "FAIL: conflict report misses the patch source file"; cat "$RUNNER_TEMP/conflict.txt"; exit 1; }
 
+# Conflicts outside the patch source are resolved: a file changed on both sides
+# takes the upstream side, a file deleted upstream and edited by Locke is removed,
+# and the rebase continues with the Locke-only change.
+cd ../upstream
+echo upstream > other.txt
+echo upstream > extra.txt
+git add -A && git commit -q -am "upstream adds files"
+git tag 99.0.2
+cd ../work
+git fetch -q upstream --tags
+git checkout -q -b daily-other 99.0.2
+echo locke > other.txt
+echo locke > extra.txt
+echo locke > locke-only.txt
+git add -A && git commit -q -m "locke edits"
+cd ../upstream
+echo changed > other.txt
+git rm -q extra.txt
+git commit -q -am "upstream changes and removes files"
+git tag 99.0.3
+cd ../work
+run_daily_rebase clean
+git merge-base --is-ancestor 99.0.3 HEAD || { echo "FAIL: daily rebase did not land on 99.0.3"; exit 1; }
+[ "$(cat other.txt)" = "changed" ] || { echo "FAIL: file changed on both sides did not take the upstream side"; exit 1; }
+[ ! -e extra.txt ] || { echo "FAIL: file deleted upstream was kept"; exit 1; }
+[ "$(cat locke-only.txt)" = "locke" ] || { echo "FAIL: Locke-only change lost"; exit 1; }
+[ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "FAIL: rebase left a dirty tree"; exit 1; }
+
 echo "ok"
