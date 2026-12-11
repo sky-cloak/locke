@@ -58,7 +58,14 @@ jobs:
           trap 'rm -f "$DROP"' EXIT
           cp scripts/drop-upstream-workflows.sh "$DROP"
           if ! git rebase "${LATEST}"; then
+            PASSES=0
             while true; do
+              PASSES=$((PASSES + 1))
+              if [ "$PASSES" -gt 100 ]; then
+                echo "::error::Rebase did not finish within 100 passes"
+                git rebase --abort || true
+                exit 1
+              fi
               if [ -z "$(git diff --name-only --diff-filter=U)" ]; then
                 echo "::error::Rebase stopped without a resolvable conflict"
                 exit 1

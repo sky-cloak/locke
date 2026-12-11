@@ -12,6 +12,15 @@ permissions:
   pull-requests: write
 
 jobs:
+  script-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the workflow drop script
+        run: bash scripts/drop-upstream-workflows_test.sh
+      - name: Test the rebase script and the daily rebase step
+        run: bash scripts/rebase-onto_test.sh
+
   build-test:
     runs-on: ubuntu-latest
     steps:
