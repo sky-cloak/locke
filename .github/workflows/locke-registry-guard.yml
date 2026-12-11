@@ -24,7 +24,8 @@ concurrency:
 jobs:
   guard:
     if: github.repository == 'sky-cloak/locke'
-    runs-on: ubuntu-latest
+    # Public pool; Dependabot uses GitHub-hosted runners. The job only runs on the canonical repo.
+    runs-on: ${{ github.actor == 'dependabot[bot]' && 'ubuntu-latest' || 'skycloak-public' }}
     steps:
       - uses: actions/checkout@v4
 

@@ -20,8 +20,8 @@ permissions:
 jobs:
   rebase:
     if: github.repository == 'sky-cloak/locke'
-    # Public pool; Dependabot and forks use GitHub-hosted runners.
-    runs-on: ${{ (github.actor == 'dependabot[bot]' || github.event.repository.fork) && 'ubuntu-latest' || 'skycloak-public' }}
+    # Public pool; Dependabot uses GitHub-hosted runners. The job only runs on the canonical repo.
+    runs-on: ${{ github.actor == 'dependabot[bot]' && 'ubuntu-latest' || 'skycloak-public' }}
     steps:
       - name: Checkout Locke main (full history)
         uses: actions/checkout@v4
@@ -69,6 +69,7 @@ jobs:
               fi
               if [ -z "$(git diff --name-only --diff-filter=U)" ]; then
                 echo "::error::Rebase stopped without a resolvable conflict"
+                git rebase --abort || true
                 exit 1
               fi
               bash "$DROP"

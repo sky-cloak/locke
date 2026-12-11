@@ -74,8 +74,9 @@ run_daily_rebase() {
 
 git checkout -q -b daily main
 run_daily_rebase clean
-git merge-base --is-ancestor 99.0.0 HEAD
-[ "$(git ls-files .github/workflows)" = ".github/workflows/locke-pr.yml" ]
+git merge-base --is-ancestor 99.0.0 HEAD || { echo "FAIL: daily rebase did not land on 99.0.0"; exit 1; }
+[ "$(git ls-files .github/workflows)" = ".github/workflows/locke-pr.yml" ] \
+  || { echo "FAIL: daily workflows left: $(git ls-files .github/workflows)"; exit 1; }
 
 # Put a patch-source conflict after the workflow-only conflict.
 cd ../upstream
@@ -87,6 +88,7 @@ git checkout -q -b daily-conflict main
 echo locke > model/redis/cache.txt
 git commit -q -am "locke cache change"
 run_daily_rebase conflict
-grep -qx 'model/redis/cache.txt' "$RUNNER_TEMP/conflict.txt"
+grep -qx 'model/redis/cache.txt' "$RUNNER_TEMP/conflict.txt" \
+  || { echo "FAIL: conflict report misses the patch source file"; cat "$RUNNER_TEMP/conflict.txt"; exit 1; }
 
 echo "ok"

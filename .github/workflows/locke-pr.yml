@@ -14,7 +14,7 @@ permissions:
 jobs:
   script-tests:
     # Public pool; Dependabot and fork pull requests use GitHub-hosted runners.
-    runs-on: ${{ (github.actor == 'dependabot[bot]' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || 'skycloak-public' }}
+    runs-on: ${{ (github.actor == 'dependabot[bot]' || github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || 'skycloak-public' }}
     steps:
       - uses: actions/checkout@v4
       - name: Test the workflow drop script
@@ -23,7 +23,8 @@ jobs:
         run: bash scripts/rebase-onto_test.sh
 
   build-test:
-    runs-on: ubuntu-latest
+    # Public pool; Dependabot and fork pull requests use GitHub-hosted runners.
+    runs-on: ${{ (github.actor == 'dependabot[bot]' || github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || 'skycloak-public' }}
     steps:
       - uses: actions/checkout@v4
       - name: Set up JDK 21
@@ -39,7 +40,8 @@ jobs:
   # run against the Redis backend. Any provider disabled-without-replacement or
   # behavioral divergence goes red here instead of reaching a user.
   conformance:
-    runs-on: ubuntu-latest
+    # Public pool; Dependabot and fork pull requests use GitHub-hosted runners.
+    runs-on: ${{ (github.actor == 'dependabot[bot]' || github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || 'skycloak-public' }}
     services:
       redis:
         image: redis:7
@@ -59,7 +61,8 @@ jobs:
         run: ./mvnw -pl testsuite/model -B test -Pjpa+redis
 
   benchmark:
-    runs-on: ubuntu-latest
+    # Public pool; Dependabot and fork pull requests use GitHub-hosted runners.
+    runs-on: ${{ (github.actor == 'dependabot[bot]' || github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || 'skycloak-public' }}
     needs: build-test
     steps:
       - uses: actions/checkout@v4
