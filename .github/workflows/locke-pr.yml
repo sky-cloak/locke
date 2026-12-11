@@ -46,7 +46,7 @@ jobs:
       redis:
         image: redis:7
         ports:
-          - 6379:6379
+          - 6379
     steps:
       - uses: actions/checkout@v4
       - name: Set up JDK 21
@@ -58,12 +58,17 @@ jobs:
       - name: Build testsuite deps
         run: ./mvnw -pl testsuite/model -am -B -DskipTests install
       - name: Run jpa+redis conformance gate
-        run: ./mvnw -pl testsuite/model -B test -Pjpa+redis
+        run: |
+          ./mvnw -pl testsuite/model -B test -Pjpa+redis \
+          -Dkeycloak.connectionsRedis.url=redis://localhost:${{ job.services.redis.ports['6379'] }}
 
   benchmark:
     # Public pool; Dependabot and fork pull requests use GitHub-hosted runners.
     runs-on: ${{ (github.actor == 'dependabot[bot]' || github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || 'skycloak-public' }}
     needs: build-test
+    env:
+      # Unique per run so jobs sharing a Docker daemon do not overwrite each other's image.
+      KEYCLOAK_IMAGE: localhost:5011/keycloak:999.0.0-redis-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v4
 
@@ -79,7 +84,7 @@ jobs:
           DIST_FILE="$(basename "$(ls quarkus/dist/target/keycloak-*.tar.gz)")"
           docker build quarkus/container \
             --build-arg KEYCLOAK_DIST="$DIST_FILE" \
-            -t localhost:5011/keycloak:999.0.0-redis-iter7
+            -t "$KEYCLOAK_IMAGE"
 
       - name: Run clustered parity sweep (short)
         run: |
@@ -105,3 +110,7 @@ jobs:
           else
             gh pr comment "${{ github.event.pull_request.number }}" --body "Benchmark produced no parity file. Check the workflow logs."
           fi
+
+      - name: Remove the benchmark image
+        if: always()
+        run: docker image rm -f "$KEYCLOAK_IMAGE" || true

@@ -26,6 +26,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Use a per-job registry auth location
+        run: |
+          mkdir -p "$RUNNER_TEMP/registry-auth/docker"
+          echo "DOCKER_CONFIG=$RUNNER_TEMP/registry-auth/docker" >> "$GITHUB_ENV"
+          echo "REGISTRY_AUTH_FILE=$RUNNER_TEMP/registry-auth/auth.json" >> "$GITHUB_ENV"
+
       - name: Set up QEMU (cross-arch emulation for arm64 build)
         uses: docker/setup-qemu-action@v3
 
@@ -128,3 +134,7 @@ jobs:
           else
             echo "Docker Hub credentials not set; skipping Docker Hub."
           fi
+
+      - name: Remove registry logins
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/registry-auth"

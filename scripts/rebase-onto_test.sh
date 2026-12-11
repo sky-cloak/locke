@@ -64,12 +64,20 @@ awk '
   step && run { sub(/^          /, ""); print }
   step && /^        run: \|$/ { run = 1 }
 ' "$WORKFLOW" > "$T/rebase-check.sh"
-git remote add upstream ../upstream
+awk '
+  /^      - name: Add upstream$/ { step = 1 }
+  step && run { sub(/^          /, ""); print }
+  step && /^        run: \|$/ { run = 1 }
+  step && run && /^$/ { exit }
+' "$WORKFLOW" | sed "s#https://github.com/keycloak/keycloak.git#../upstream#g" > "$T/add-upstream.sh"
+bash "$T/add-upstream.sh"
+# The step must be safe to repeat on a reused runner workspace.
+bash "$T/add-upstream.sh" || { echo "FAIL: adding the upstream remote twice failed"; exit 1; }
 
 run_daily_rebase() {
   : > "$GITHUB_OUTPUT"
-  out="$(bash "$T/rebase-check.sh" 2>&1)" || { echo "$out"; exit 1; }
-  grep -qx "result=$1" "$GITHUB_OUTPUT" || { echo "$out"; cat "$GITHUB_OUTPUT"; exit 1; }
+  out="$(bash "$T/rebase-check.sh" 2>&1)" || { echo "$out"; echo "FAIL: daily rebase step exited non-zero (expected result=$1)"; exit 1; }
+  grep -qx "result=$1" "$GITHUB_OUTPUT" || { echo "$out"; cat "$GITHUB_OUTPUT"; echo "FAIL: daily rebase step did not report result=$1"; exit 1; }
 }
 
 git checkout -q -b daily main

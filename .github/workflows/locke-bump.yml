@@ -50,9 +50,9 @@ jobs:
           TARGET: ${{ inputs.target_version }}
         run: |
           set +e
-          bash scripts/rebase-onto.sh "$TARGET" main > /tmp/bump.log 2>&1
+          bash scripts/rebase-onto.sh "$TARGET" main > "$RUNNER_TEMP/bump.log" 2>&1
           echo "code=$?" >> "$GITHUB_OUTPUT"
-          tail -c 60000 /tmp/bump.log
+          tail -c 60000 "$RUNNER_TEMP/bump.log"
 
       - name: Open issue (conflict or new SPI methods)
         if: steps.rebase.outputs.code == '3' || steps.rebase.outputs.code == '4' || steps.rebase.outputs.code == '5'
@@ -66,12 +66,12 @@ jobs:
             echo "Tail of the run (the checklist is here):"
             echo ""
             echo '```'
-            tail -c 8000 /tmp/bump.log
+            tail -c 8000 "$RUNNER_TEMP/bump.log"
             echo '```'
-          } > /tmp/issue-body.md
+          } > "$RUNNER_TEMP/issue-body.md"
           gh api -X POST "repos/${GITHUB_REPOSITORY}/issues" \
             -f title="Rebase onto Keycloak $TARGET needs attention" \
-            -F body=@/tmp/issue-body.md \
+            -F body=@"$RUNNER_TEMP/issue-body.md" \
             -f "labels[]=rebase"
 
       - name: Bump release version strings
@@ -100,9 +100,9 @@ jobs:
             echo "git push --force-with-lease origin locke-$TARGET:main"
             echo "git tag -a ${TARGET}-1 -m 'Locke ${TARGET}-1' && git push origin ${TARGET}-1"
             echo '```'
-          } > /tmp/pr-body.md
+          } > "$RUNNER_TEMP/pr-body.md"
           gh api -X POST "repos/${GITHUB_REPOSITORY}/pulls" \
             -f title="Locke on Keycloak $TARGET" \
-            -F body=@/tmp/pr-body.md \
+            -F body=@"$RUNNER_TEMP/pr-body.md" \
             -f head="locke-$TARGET" \
             -f base=main || echo "PR may already exist for locke-$TARGET"

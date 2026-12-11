@@ -35,7 +35,8 @@ jobs:
 
       - name: Add upstream
         run: |
-          git remote add upstream https://github.com/keycloak/keycloak.git
+          git remote add upstream https://github.com/keycloak/keycloak.git 2>/dev/null \
+            || git remote set-url upstream https://github.com/keycloak/keycloak.git
 
       - name: Attempt rebase onto latest upstream release
         id: rebase

@@ -29,6 +29,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Use a per-job registry auth location
+        run: |
+          mkdir -p "$RUNNER_TEMP/registry-auth/docker"
+          echo "DOCKER_CONFIG=$RUNNER_TEMP/registry-auth/docker" >> "$GITHUB_ENV"
+          echo "REGISTRY_AUTH_FILE=$RUNNER_TEMP/registry-auth/auth.json" >> "$GITHUB_ENV"
+
       - name: Install skopeo
         run: sudo apt-get update && sudo apt-get install -y skopeo
 
@@ -41,12 +47,12 @@ jobs:
           DOCKERHUB_USER: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
-          REPORT: /tmp/registry-report.md
+          REPORT: ${{ runner.temp }}/registry-report.md
         run: |
           set +e
           bash scripts/registry-guard.sh
           echo "code=$?" >> "$GITHUB_OUTPUT"
-          cat /tmp/registry-report.md >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/registry-report.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Open or update the drift issue
         if: steps.guard.outputs.code != '0'
@@ -55,15 +61,15 @@ jobs:
         run: |
           gh label create registry-drift --color D93F0B \
             --description "Locke image missing or stale on a mirror registry" --force >/dev/null
-          echo "" >> /tmp/registry-report.md
-          echo "Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" >> /tmp/registry-report.md
+          echo "" >> "$RUNNER_TEMP/registry-report.md"
+          echo "Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" >> "$RUNNER_TEMP/registry-report.md"
           OPEN=$(gh issue list --label registry-drift --author app/github-actions --state open --json number --jq '.[0].number // empty')
           if [ -n "$OPEN" ]; then
-            gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${OPEN}/comments" -F body=@/tmp/registry-report.md >/dev/null
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${OPEN}/comments" -F body=@"$RUNNER_TEMP/registry-report.md" >/dev/null
           else
             gh api -X POST "repos/${GITHUB_REPOSITORY}/issues" \
               -f title="Locke image mirrors are out of sync with GHCR" \
-              -F body=@/tmp/registry-report.md -f "labels[]=registry-drift" >/dev/null
+              -F body=@"$RUNNER_TEMP/registry-report.md" -f "labels[]=registry-drift" >/dev/null
           fi
           exit 1
 
@@ -74,6 +80,10 @@ jobs:
         run: |
           # Only bot-opened issues; a human-filed one with the label stays open.
           for n in $(gh issue list --label registry-drift --author app/github-actions --state open --json number --jq '.[].number'); do
-            gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${n}/comments" -F body=@/tmp/registry-report.md >/dev/null
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${n}/comments" -F body=@"$RUNNER_TEMP/registry-report.md" >/dev/null
             gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/${n}" -f state=closed -f state_reason=completed >/dev/null
           done
+
+      - name: Remove registry logins
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/registry-auth"
