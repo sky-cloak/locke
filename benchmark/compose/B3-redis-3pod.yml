@@ -49,7 +49,7 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
       KC_PROXY_HEADERS: xforwarded
-      KC_HOSTNAME: http://0.0.0.0:18084
+      KC_HOSTNAME: "${BENCHMARK_HOSTNAME:-http://0.0.0.0:18084}"
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "false"
       JAVA_OPTS_APPEND: "-Xms512m -Xmx1500m"
     healthcheck:
@@ -86,7 +86,7 @@ services:
     volumes:
       - ./nginx-3pod.conf:/etc/nginx/nginx.conf:ro
     ports:
-      - "18084:80"
+      - "${BENCHMARK_LB_BIND:-18084:80}"
     depends_on:
       keycloak1:
         condition: service_healthy
