@@ -2,6 +2,7 @@
 # End-to-end test for rebase-onto.sh: a rebase whose only conflict is an upstream
 # change to a workflow file Locke deleted finishes without a conflict exit, and no
 # upstream workflow file is left. The build steps run against a stub wrapper.
+# Also exercise the daily workflow's rebase step against the same upstream.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -20,6 +21,7 @@ cp "$HERE/rebase-onto.sh" "$HERE/drop-upstream-workflows.sh" scripts/
 printf '#!/usr/bin/env bash\nexit 0\n' > mvnw
 chmod +x mvnw
 echo base > app.txt
+echo base > cache.txt
 git add -A && git commit -q -m base
 cd ..
 
@@ -29,6 +31,7 @@ git config user.name test
 git config user.email test@example.com
 mkdir -p model/redis
 printf '<project><parent><version>1.0.0</version></parent></project>\n' > model/redis/pom.xml
+git mv cache.txt model/redis/cache.txt
 git add -A && git commit -q -m "redis module"
 git rm -q .github/workflows/ci.yml
 echo locke > app.txt
@@ -49,5 +52,41 @@ echo "$out" | grep -q '::SUCCESS::' || { echo "$out"; echo "FAIL: no success lin
   || { echo "FAIL: workflows left: $(git ls-files .github/workflows)"; exit 1; }
 grep -q '<version>99.0.0</version>' model/redis/pom.xml || { echo "FAIL: pom not bumped"; exit 1; }
 [ "$(cat app.txt)" = "locke" ] || { echo "FAIL: patch lost"; exit 1; }
+
+WORKFLOW="$HERE/../.github/workflows/locke-rebase-test.yml"
+CARE_RE="$(sed -n "s/^          CARE_RE: '\(.*\)'$/\1/p" "$WORKFLOW")"
+export CARE_RE
+export RUNNER_TEMP="$T"
+export GITHUB_OUTPUT="$T/output"
+awk '
+  /^        id: rebase$/ { step = 1 }
+  step && /^      - name:/ { exit }
+  step && run { sub(/^          /, ""); print }
+  step && /^        run: \|$/ { run = 1 }
+' "$WORKFLOW" > "$T/rebase-check.sh"
+git remote add upstream ../upstream
+
+run_daily_rebase() {
+  : > "$GITHUB_OUTPUT"
+  out="$(bash "$T/rebase-check.sh" 2>&1)" || { echo "$out"; exit 1; }
+  grep -qx "result=$1" "$GITHUB_OUTPUT" || { echo "$out"; cat "$GITHUB_OUTPUT"; exit 1; }
+}
+
+git checkout -q -b daily main
+run_daily_rebase clean
+git merge-base --is-ancestor 99.0.0 HEAD
+[ "$(git ls-files .github/workflows)" = ".github/workflows/locke-pr.yml" ]
+
+# Put a patch-source conflict after the workflow-only conflict.
+cd ../upstream
+echo upstream > cache.txt
+git commit -q -am "upstream cache change"
+git tag 99.0.1
+cd ../work
+git checkout -q -b daily-conflict main
+echo locke > model/redis/cache.txt
+git commit -q -am "locke cache change"
+run_daily_rebase conflict
+grep -qx 'model/redis/cache.txt' "$RUNNER_TEMP/conflict.txt"
 
 echo "ok"
