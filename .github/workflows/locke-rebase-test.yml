@@ -42,7 +42,8 @@ jobs:
         env:
           # Only conflicts in the Redis *patch source* are a real signal. Everything
           # else (README, version-bumped poms, unrelated upstream churn) is auto-resolved
-          # by keeping our side, because rebasing a version-pinned branch onto a different
+          # by taking the upstream side (during a rebase, "ours" is the release being
+          # rebased onto), because rebasing a version-pinned branch onto a different
           # release tag always conflicts on <version> strings, which is noise, not breakage.
           CARE_RE: '(^model/redis/)|(/CachingOptions\.java$)|(/CachingPropertyMappers\.java$)|(/KeycloakProcessor\.java$)|(^model/infinispan/.*ProviderFactory\.java$)'
         run: |

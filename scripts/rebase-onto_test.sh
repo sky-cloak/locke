@@ -119,4 +119,31 @@ git merge-base --is-ancestor 99.0.3 HEAD || { echo "FAIL: daily rebase did not l
 [ "$(cat locke-only.txt)" = "locke" ] || { echo "FAIL: Locke-only change lost"; exit 1; }
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "FAIL: rebase left a dirty tree"; exit 1; }
 
+
+# A replayed commit whose only change conflicts and resolves to the upstream side
+# ends up empty and is skipped; the commit after it is still replayed.
+cd ../upstream
+echo base > only.txt
+git add -A && git commit -q -m "upstream adds only.txt"
+git tag 99.0.4
+cd ../work
+git fetch -q upstream --tags
+git checkout -q -b daily-empty 99.0.4
+git rm -q -r .github/workflows && git commit -q -m "locke drops upstream workflows"
+echo locke > only.txt
+git commit -q -am "locke edits only.txt"
+echo locke > after.txt
+git add -A && git commit -q -m "locke adds after.txt"
+cd ../upstream
+echo changed > only.txt
+git commit -q -am "upstream changes only.txt"
+git tag 99.0.5
+cd ../work
+run_daily_rebase clean
+git merge-base --is-ancestor 99.0.5 HEAD || { echo "FAIL: daily rebase did not land on 99.0.5"; exit 1; }
+[ "$(cat only.txt)" = "changed" ] || { echo "FAIL: emptied commit did not take the upstream side"; exit 1; }
+[ "$(cat after.txt)" = "locke" ] || { echo "FAIL: commit after the skipped one was lost"; exit 1; }
+[ "$(git rev-list --count 99.0.5..HEAD)" = 2 ] || { echo "FAIL: emptied commit was not skipped"; exit 1; }
+[ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "FAIL: skipped rebase left a dirty tree"; exit 1; }
+
 echo "ok"

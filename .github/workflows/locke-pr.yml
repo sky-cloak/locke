@@ -100,8 +100,8 @@ jobs:
               echo '```'
               echo ""
               echo "_Short single-host CI sweep, directional, not a release number._"
-            } > /tmp/pr-comment.md
-            gh pr comment "${{ github.event.pull_request.number }}" --body-file /tmp/pr-comment.md
+            } > "$RUNNER_TEMP/pr-comment.md"
+            gh pr comment "${{ github.event.pull_request.number }}" --body-file "$RUNNER_TEMP/pr-comment.md"
           else
             gh pr comment "${{ github.event.pull_request.number }}" --body "Benchmark produced no parity file. Check the workflow logs."
           fi
