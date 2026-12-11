@@ -20,7 +20,8 @@ permissions:
 jobs:
   rebase:
     if: github.repository == 'sky-cloak/locke'
-    runs-on: ubuntu-latest
+    # Public pool; Dependabot and forks use GitHub-hosted runners.
+    runs-on: ${{ (github.actor == 'dependabot[bot]' || github.event.repository.fork) && 'ubuntu-latest' || 'skycloak-public' }}
     steps:
       - name: Checkout Locke main (full history)
         uses: actions/checkout@v4
@@ -99,6 +100,8 @@ jobs:
               fi
             done
           fi
+          # Throwaway check: the dropped workflow files stay uncommitted in this
+          # runner's checkout, and nothing is pushed.
           bash "$DROP"
           echo "result=clean" >> "$GITHUB_OUTPUT"
 

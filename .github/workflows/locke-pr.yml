@@ -13,7 +13,8 @@ permissions:
 
 jobs:
   script-tests:
-    runs-on: ubuntu-latest
+    # Public pool; Dependabot and fork pull requests use GitHub-hosted runners.
+    runs-on: ${{ (github.actor == 'dependabot[bot]' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || 'skycloak-public' }}
     steps:
       - uses: actions/checkout@v4
       - name: Test the workflow drop script
