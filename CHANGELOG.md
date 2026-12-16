@@ -8,6 +8,33 @@ the Percona Server / Amazon Corretto convention.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [26.8.3-1] - 2026-12-16
+
+### Changed
+- Built from Keycloak 26.8.3. See the upstream release notes.
+- Covers both 26.8.2 and 26.8.3; Locke did not release 26.8.2 separately. The Redis
+  backend rebased onto 26.8.3 without code conflicts. Upstream workflow files that came
+  back with the rebase were dropped again. One new SPI method had to be implemented:
+  `AuthenticationSessionModel.resetAuthentication()`.
+- The Redis authentication session now follows upstream's new rule: once a user is
+  selected, it cannot be changed without calling `resetAuthentication()`. Changing it throws
+  `IllegalStateException`, as it does with Infinispan.
+
+### Fixed
+- Group membership metadata was dropped when a user joined a group through the Redis user
+  cache. The cached user adapter did not override `joinGroup(group, metadata)`, so the
+  interface default discarded the metadata. Ported from upstream's equivalent fix to the
+  Infinispan user cache. Affects all earlier 26.8 releases.
+- Ported upstream 26.8.2/26.8.3 cache-layer fixes to the Redis caches:
+  - A cached user whose group was deleted no longer returns a partial group list.
+  - The compare-and-replace `updateStoredCredential(old, new)` now invalidates the cached user.
+  - Lookups by federated identity now escape `.` in the identity provider alias and the
+    user ID, so two different links cannot share a cache key.
+  - A realm deleted after it was cached now yields empty default client scopes instead of
+    null.
+- Clearing a Redis authentication session's execution status no longer throws when no
+  status was recorded yet.
+
 ## [26.8.1-1] - 2026-10-23
 
 ### Changed
