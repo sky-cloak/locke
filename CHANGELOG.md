@@ -8,6 +8,33 @@ the Percona Server / Amazon Corretto convention.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [26.8.4-1] - 2026-12-22
+
+### Changed
+- Built from Keycloak 26.8.4. See the upstream release notes. This release also covers
+  26.8.2 and 26.8.3, which Locke never released.
+- The Redis backend rebased onto 26.8.4. The only conflicts were upstream workflow files
+  Locke does not ship. One new SPI method to implement:
+  `AuthenticationSessionModel.resetAuthentication()`.
+- The Redis authentication session now rejects changing the selected user without a reset
+  (`AuthenticationSessionUtils.validateUserChange`), as upstream does for Infinispan.
+- Persisted revoked tokens are preloaded into Redis using the current time per record, so
+  tokens that expire during a long scan are skipped (mirrors upstream 26.8.4).
+
+### Fixed
+- Group membership metadata was dropped when a user joined a group through the Redis user
+  cache. The cached adapter now overrides `joinGroup(group, metadata)`.
+- `UserAdapter.getGroupsStream` no longer returns a partial result when a group is missing.
+- Updating a stored credential with `updateStoredCredential(old, new)` now invalidates the
+  Redis user cache.
+- Federated-identity cache keys escape `.` and `\`, so an IdP alias or user id containing a
+  dot can no longer collide with another key.
+- Cached realms fall back to empty default client scope lists when the realm was removed
+  from the database after it was cached.
+- Expired public keys (JWKS with an expiration time) are no longer returned when a reload
+  was throttled by `minTimeBetweenRequests` or the reloaded keys are already expired.
+  Ported from upstream 26.8.4's fix to the Infinispan key storage.
+
 ## [26.8.1-1] - 2026-10-23
 
 ### Changed
