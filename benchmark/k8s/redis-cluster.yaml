@@ -28,8 +28,10 @@ spec:
     spec:
       nodeSelector: { bench-role: infra }
       tolerations: [ { key: dedicated, operator: Equal, value: locke-bench, effect: NoSchedule } ]
+      securityContext: { runAsNonRoot: true, runAsUser: 999, runAsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: redis
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
           image: redis:7-alpine
           command:
             - sh
@@ -41,3 +43,7 @@ spec:
               valueFrom: { fieldRef: { fieldPath: status.podIP } }
           ports: [ { containerPort: 6379 }, { containerPort: 16379 } ]
           resources: { requests: { cpu: "200m", memory: 128Mi }, limits: { memory: 512Mi } }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+      volumes:
+        - { name: data, emptyDir: {} }

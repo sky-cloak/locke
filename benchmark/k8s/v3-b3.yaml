@@ -27,8 +27,10 @@ spec:
           requiredDuringSchedulingIgnoredDuringExecution:
             - topologyKey: kubernetes.io/hostname
               labelSelector: { matchLabels: { app: kc-b3 } }
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 0, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: keycloak
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
           image: ghcr.io/sky-cloak/locke-bench-locke:26.6.1
           # entrypoint is `kc.sh start --optimized`; pass runtime opts via env
           env:
@@ -50,3 +52,9 @@ spec:
             requests: { cpu: "6", memory: 6Gi }
             limits: { cpu: "6", memory: 6Gi }
           readinessProbe: { httpGet: { path: /health/ready, port: 9000 }, initialDelaySeconds: 20, periodSeconds: 5, failureThreshold: 60 }
+          volumeMounts:
+            - { name: data, mountPath: /opt/keycloak/data }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: data, emptyDir: {} }
+        - { name: tmp, emptyDir: {} }

@@ -17,8 +17,10 @@ spec:
     metadata: { labels: { app: postgres } }
     spec:
       nodeSelector: { bench-role: infra }
+      securityContext: { runAsNonRoot: true, runAsUser: 70, runAsGroup: 70, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: postgres
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
           image: postgres:16-alpine
           args: ["postgres", "-c", "max_connections=500", "-c", "shared_buffers=512MB"]
           env:
@@ -30,8 +32,8 @@ spec:
           resources:
             requests: { cpu: "500m", memory: 1Gi }
             limits: { memory: 4Gi }
-          volumeMounts: [ { name: data, mountPath: /var/lib/postgresql/data } ]
-      volumes: [ { name: data, emptyDir: {} } ]
+          volumeMounts: [ { name: data, mountPath: /var/lib/postgresql/data }, { name: run, mountPath: /var/run/postgresql }, { name: tmp, mountPath: /tmp } ]
+      volumes: [ { name: data, emptyDir: {} }, { name: run, emptyDir: {} }, { name: tmp, emptyDir: {} } ]
 ---
 apiVersion: v1
 kind: Service
@@ -54,14 +56,20 @@ spec:
     metadata: { labels: { app: redis } }
     spec:
       nodeSelector: { bench-role: infra }
+      securityContext: { runAsNonRoot: true, runAsUser: 999, runAsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: redis
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
           image: redis:7-alpine
           args: ["redis-server", "--save", "", "--appendonly", "no"]
           ports: [ { containerPort: 6379 } ]
           resources:
             requests: { cpu: "500m", memory: 512Mi }
             limits: { memory: 2Gi }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+      volumes:
+        - { name: data, emptyDir: {} }
 ---
 apiVersion: v1
 kind: Service

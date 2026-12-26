@@ -29,7 +29,7 @@ import static org.junit.Assert.assertThrows;
 
 /**
  * End-to-end TLS integration test: spins a real Redis 7 container in TLS-only mode
- * (no plaintext port) using the pre-baked PEM fixtures in {@code src/test/resources/tls/},
+ * (no plaintext port) using certificates generated for the run,
  * then verifies the client manager can connect over {@code rediss://} when the CA file is
  * supplied, and rejects the connection when it is not.
  *
