@@ -14,6 +14,17 @@ permissions:
 jobs:
   build-test:
     runs-on: ubuntu-latest
+    services:
+      # RedisGetDelConcurrencyTest connects to a running Redis 6.0 on this port.
+      redis60:
+        image: redis:6.0
+        ports:
+          - 6399:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - name: Set up JDK 21
@@ -24,6 +35,13 @@ jobs:
           cache: maven
       - name: Build + test redis module
         run: ./mvnw -pl model/redis -am -B install
+      # The module's surefire config excludes the container tests; -Dtest selects every test class anyway.
+      # The plain report format names each test in the log with its result.
+      # api.version: newer Docker engines refuse the older API the Testcontainers client defaults to.
+      - name: Test redis module, including container tests
+        run: >-
+          ./mvnw -pl model/redis -B test -Dtest='*Test'
+          -Dsurefire.reportFormat=plain -Dapi.version=1.44
 
   # Behavioral-parity gate (docs/adr/0004): upstream's model conformance tests
   # run against the Redis backend. Any provider disabled-without-replacement or
