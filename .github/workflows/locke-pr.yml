@@ -24,6 +24,10 @@ jobs:
           cache: maven
       - name: Build + test redis module
         run: ./mvnw -pl model/redis -am -B install
+      # The module's surefire config excludes the container tests; -Dtest selects this one anyway.
+      # api.version: newer Docker engines refuse the older API the Testcontainers client defaults to.
+      - name: Test the Redis TLS connection against a container
+        run: ./mvnw -pl model/redis -B test -Dtest=RedisTlsClientManagerTest -Dapi.version=1.44
 
   # Behavioral-parity gate (docs/adr/0004): upstream's model conformance tests
   # run against the Redis backend. Any provider disabled-without-replacement or
@@ -53,6 +57,9 @@ jobs:
     needs: build-test
     steps:
       - uses: actions/checkout@v4
+
+      - name: Start the Kubernetes benchmark and test database pods
+        run: ./scripts/k8s-pods_test.sh
 
       - name: Build dist + image
         run: |

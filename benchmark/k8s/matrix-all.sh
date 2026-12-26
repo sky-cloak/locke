@@ -45,7 +45,7 @@ upgrade(){  # $1 app  $2 old-image  $3 new-image  $4 other-app-to-park
   kubectl exec -n $NS deploy/postgres -- psql -U keycloak -d postgres -c "DROP DATABASE IF EXISTS keycloak;" >/dev/null 2>&1
   kubectl exec -n $NS deploy/postgres -- psql -U keycloak -d postgres -c "CREATE DATABASE keycloak;" >/dev/null 2>&1
   kubectl exec -n $NS deploy/redis -- redis-cli flushall >/dev/null 2>&1 || true
-  kubectl set image sts/$app keycloak="$old" -n $NS >/dev/null 2>&1
+  kubectl set image sts/$app "*=$old" -n $NS >/dev/null 2>&1
   kubectl scale sts/$app -n $NS --replicas=3 >/dev/null 2>&1
   kubectl delete pod -n $NS -l app=$app --force --grace-period=0 >/dev/null 2>&1
   ready "$app"

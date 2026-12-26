@@ -23,7 +23,7 @@ echo "[t+0] load started (pid $LP). waiting ${TRIG}s before upgrade trigger..."
 sleep "$TRIG"
 echo "[t+${TRIG}] $(date +%T) TRIGGER upgrade: set image -> $NEW"
 T0=$(date +%s)
-kubectl set image statefulset/$APP keycloak="$NEW" -n $NS
+kubectl set image statefulset/$APP "*=$NEW" -n $NS
 # watch the rollout while load continues
 ( while kill -0 $LP 2>/dev/null; do
     rr=$(kubectl get sts $APP -n $NS -o jsonpath='{.status.updatedReplicas}/{.status.readyReplicas}' 2>/dev/null)

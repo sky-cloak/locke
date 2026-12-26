@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # write-resil.sh <app> <killAtSec> <pod...>
+# writeloop.sh is not in this repository. Copy it into the pod first, and again whenever the pod
+# is recreated: kubectl cp writeloop.sh locke-bench/loadgen:/tmp/writeloop.sh
 APP="$1"; KILLAT="$2"; shift 2; KILLS="$*"
 DIR="benchmark/k8s/results/$(date +%F)/writeresil"; mkdir -p "$DIR/logs"
 TAG="${APP}-$(echo $KILLS|wc -w|tr -d ' ')down"; OUT="/tmp/wr_$TAG.log"
