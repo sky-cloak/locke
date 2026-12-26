@@ -69,7 +69,7 @@ public class RedisConnectionProviderTest {
         return new Config.Scope() {
             @Override
             public String get(String key) {
-                if ("connectionUri".equals(key)) {
+                if ("url".equals(key)) {
                     return RedisTestContainer.getConnectionUri();
                 }
                 return null;
@@ -128,7 +128,7 @@ public class RedisConnectionProviderTest {
 
             @Override
             public java.util.Set<String> getPropertyNames() {
-                return java.util.Set.of("connectionUri");
+                return java.util.Set.of("url");
             }
         };
     }
