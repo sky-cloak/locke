@@ -17,7 +17,10 @@
 
 package org.keycloak.connections.redis;
 
+import org.junit.BeforeClass;
+import org.junit.ClassRule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.redisson.config.Config;
 import org.redisson.config.SingleServerConfig;
 
@@ -47,8 +50,15 @@ import static org.junit.Assert.assertThrows;
  */
 public class RedissonSslConfigTest {
 
-    private static final Path TEST_CA = Paths.get(
-            "src/test/resources/tls/ca.crt").toAbsolutePath();
+    @ClassRule
+    public static final TemporaryFolder TLS_DIR = new TemporaryFolder();
+
+    private static Path testCa;
+
+    @BeforeClass
+    public static void generateCa() throws Exception {
+        testCa = TlsTestCertificates.generate(TLS_DIR.getRoot().toPath()).caCert();
+    }
 
     private SingleServerConfig newSingleServerConfig() {
         // Construct a per-mode config through the public Config builder. SingleServerConfig
@@ -108,7 +118,7 @@ public class RedissonSslConfigTest {
         RedisConnectionConfig conn = new RedisConnectionConfig.Builder()
                 .addHost("h", 6379)
                 .sslEnabled(true)
-                .tlsCaFile(TEST_CA.toString())
+                .tlsCaFile(testCa.toString())
                 .build();
 
         RedissonClientFactory.applySslConfig(cfg, conn);
@@ -141,7 +151,7 @@ public class RedissonSslConfigTest {
 
     @Test
     public void pemToTruststore_producesValidJks() throws Exception {
-        URL url = RedissonClientFactory.pemToTruststore(TEST_CA.toString());
+        URL url = RedissonClientFactory.pemToTruststore(testCa.toString());
 
         // The truststore is a temp file deleted on JVM exit; while the test runs, it must
         // exist and parse as a JKS with at least one entry (our test CA).

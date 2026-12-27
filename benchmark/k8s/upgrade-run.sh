@@ -15,7 +15,7 @@ kubectl exec -n $NS deploy/postgres -- psql -U keycloak -d postgres -c "CREATE D
 kubectl exec -n $NS deploy/redis -- redis-cli flushall >/dev/null 2>&1 || true
 echo "[reset] fresh keycloak DB created; $OTHER parked"
 # deploy old version
-kubectl set image sts/$APP keycloak="$OLD" -n $NS >/dev/null 2>&1
+kubectl set image sts/$APP "*=$OLD" -n $NS >/dev/null 2>&1
 kubectl scale sts/$APP -n $NS --replicas=3 >/dev/null 2>&1
 kubectl delete pod -n $NS -l app=$APP --force --grace-period=0 >/dev/null 2>&1
 i=0; until [ "$(kubectl get sts $APP -n $NS -o jsonpath='{.status.readyReplicas}' 2>/dev/null)" = "3" ] || [ $i -ge 42 ]; do sleep 10; i=$((i+1)); done

@@ -22,7 +22,7 @@ kubectl exec -n $NS deploy/postgres -- psql -U keycloak -d postgres -c "CREATE D
 kubectl exec -n $NS deploy/redis -- redis-cli flushall >/dev/null 2>&1 || true
 echo "[reset] fresh keycloak DB"
 # --- deploy OLD ---
-kubectl set image sts/$APP keycloak="$OLD" -n $NS >/dev/null 2>&1
+kubectl set image sts/$APP "*=$OLD" -n $NS >/dev/null 2>&1
 kubectl scale sts/$APP -n $NS --replicas=3 >/dev/null 2>&1
 kubectl delete pod -n $NS -l app=$APP --force --grace-period=0 >/dev/null 2>&1
 i=0; until [ "$(kubectl get sts $APP -n $NS -o jsonpath='{.status.readyReplicas}' 2>/dev/null)" = "3" ] || [ $i -ge 48 ]; do sleep 10; i=$((i+1)); done
@@ -31,7 +31,7 @@ kubectl exec -n $NS loadgen -- sh -c "TOK=\$(curl -s -d 'client_id=admin-cli&use
 # --- windowed upgrade: apply NEW at window 3 ---
 START=$(date +%s); flip=0
 for w in $(seq 1 16); do
-  if [ $w -eq 3 ]; then echo ">>> [$(date -u +%H:%M:%SZ)] SET IMAGE -> $NEW (rolling upgrade)"; kubectl set image sts/$APP keycloak="$NEW" -n $NS >/dev/null 2>&1; flip=1; fi
+  if [ $w -eq 3 ]; then echo ">>> [$(date -u +%H:%M:%SZ)] SET IMAGE -> $NEW (rolling upgrade)"; kubectl set image sts/$APP "*=$NEW" -n $NS >/dev/null 2>&1; flip=1; fi
   ur=$(kubectl get sts $APP -n $NS -o jsonpath='{.status.updatedReplicas}/{.status.readyReplicas}' 2>/dev/null)
   printf "[w%-2s t+%ss upd/rdy=%s] " "$w" "$(( $(date +%s)-START ))" "$ur"
   win

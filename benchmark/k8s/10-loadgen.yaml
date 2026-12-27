@@ -9,9 +9,15 @@ metadata:
 spec:
   nodeSelector: { bench-role: infra }
   imagePullSecrets: [ { name: ghcr-pull } ]
+  securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
   containers:
     - name: loadgen
+      securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
       image: ghcr.io/sky-cloak/locke-bench-loadgen:1
       resources:
         requests: { cpu: "4", memory: 4Gi }
         limits: { cpu: "8", memory: 6Gi }
+      volumeMounts:
+        - { name: tmp, mountPath: /tmp }
+  volumes:
+    - { name: tmp, emptyDir: {} }

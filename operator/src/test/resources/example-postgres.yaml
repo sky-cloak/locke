@@ -14,12 +14,28 @@ spec:
       labels:
         app: postgresql-db
     spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: postgresql-db
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
           image: quay.io/sclorg/postgresql-15-c9s:latest
           volumeMounts:
+            - mountPath: /var/lib/pgsql
+              name: home
             - mountPath: /var/lib/pgsql/data
               name: cache-volume
+            - mountPath: /var/run/postgresql
+              name: run
+            - mountPath: /tmp
+              name: tmp
           env:
             - name: POSTGRESQL_USER
               valueFrom:
@@ -34,7 +50,13 @@ spec:
             - name: POSTGRESQL_DATABASE
               value: keycloak
       volumes:
+        - name: home
+          emptyDir: {}
         - name: cache-volume
+          emptyDir: {}
+        - name: run
+          emptyDir: {}
+        - name: tmp
           emptyDir: {}
 ---
 # PostgreSQL StatefulSet Service

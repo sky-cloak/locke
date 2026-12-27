@@ -8,4 +8,5 @@ COPY kcb.jar /kcb.jar
 COPY run-kcb.sh /run-kcb.sh
 COPY realm.json /realm.json
 RUN chmod +x /run-kcb.sh
+USER 1000
 ENTRYPOINT ["sleep","infinity"]

@@ -19,8 +19,10 @@ spec:
     spec:
       nodeSelector: { bench-role: infra }
       tolerations: [ { key: dedicated, operator: Equal, value: locke-bench, effect: NoSchedule } ]
+      securityContext: { runAsNonRoot: true, runAsUser: 70, runAsGroup: 70, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: postgres
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
           image: postgres:16-alpine
           args: ["postgres", "-c", "max_connections=500", "-c", "shared_buffers=512MB"]
           env:
@@ -30,8 +32,8 @@ spec:
             - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
           ports: [ { containerPort: 5432 } ]
           resources: { requests: { cpu: "500m", memory: 1Gi }, limits: { memory: 4Gi } }
-          volumeMounts: [ { name: data, mountPath: /var/lib/postgresql/data } ]
-      volumes: [ { name: data, emptyDir: {} } ]
+          volumeMounts: [ { name: data, mountPath: /var/lib/postgresql/data }, { name: run, mountPath: /var/run/postgresql }, { name: tmp, mountPath: /tmp } ]
+      volumes: [ { name: data, emptyDir: {} }, { name: run, emptyDir: {} }, { name: tmp, emptyDir: {} } ]
 ---
 apiVersion: v1
 kind: Service
@@ -50,12 +52,18 @@ spec:
     spec:
       nodeSelector: { bench-role: infra }
       tolerations: [ { key: dedicated, operator: Equal, value: locke-bench, effect: NoSchedule } ]
+      securityContext: { runAsNonRoot: true, runAsUser: 999, runAsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: redis
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
           image: redis:7-alpine
           args: ["redis-server", "--save", "", "--appendonly", "no"]
           ports: [ { containerPort: 6379 } ]
           resources: { requests: { cpu: "500m", memory: 512Mi }, limits: { memory: 2Gi } }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+      volumes:
+        - { name: data, emptyDir: {} }
 ---
 apiVersion: v1
 kind: Service
@@ -91,8 +99,10 @@ spec:
           requiredDuringSchedulingIgnoredDuringExecution:
             - topologyKey: kubernetes.io/hostname
               labelSelector: { matchLabels: { app: kc-a3 } }
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 0, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: keycloak
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
           image: ghcr.io/sky-cloak/locke-bench-vanilla:26.6.3
           env:
             - { name: KC_DB, value: postgres }
@@ -111,6 +121,12 @@ spec:
           ports: [ { name: http, containerPort: 8080 }, { name: jgroups, containerPort: 7800 }, { name: mgmt, containerPort: 9000 } ]
           resources: { requests: { cpu: "8", memory: 8Gi }, limits: { cpu: "8", memory: 8Gi } }
           readinessProbe: { httpGet: { path: /health/ready, port: 9000 }, initialDelaySeconds: 20, periodSeconds: 5, failureThreshold: 60 }
+          volumeMounts:
+            - { name: data, mountPath: /opt/keycloak/data }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: data, emptyDir: {} }
+        - { name: tmp, emptyDir: {} }
 ---
 # ---------- B3: Locke 26.6.3-2, Redis backend ----------
 apiVersion: v1
@@ -141,8 +157,10 @@ spec:
           requiredDuringSchedulingIgnoredDuringExecution:
             - topologyKey: kubernetes.io/hostname
               labelSelector: { matchLabels: { app: kc-b3 } }
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 0, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: keycloak
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
           image: ghcr.io/sky-cloak/locke-bench-locke:26.6.3-2
           env:
             - { name: KC_DB, value: postgres }
@@ -161,6 +179,12 @@ spec:
           ports: [ { name: http, containerPort: 8080 }, { name: mgmt, containerPort: 9000 } ]
           resources: { requests: { cpu: "8", memory: 8Gi }, limits: { cpu: "8", memory: 8Gi } }
           readinessProbe: { httpGet: { path: /health/ready, port: 9000 }, initialDelaySeconds: 20, periodSeconds: 5, failureThreshold: 60 }
+          volumeMounts:
+            - { name: data, mountPath: /opt/keycloak/data }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: data, emptyDir: {} }
+        - { name: tmp, emptyDir: {} }
 ---
 # ---------- load generator (Gatling kcb; run-kcb.sh exec'd into it) ----------
 apiVersion: v1
@@ -172,7 +196,13 @@ spec:
   nodeSelector: { bench-role: loadgen }
   tolerations: [ { key: dedicated, operator: Equal, value: locke-bench, effect: NoSchedule } ]
   imagePullSecrets: [ { name: ghcr-pull } ]
+  securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
   containers:
     - name: loadgen
+      securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
       image: ghcr.io/sky-cloak/locke-bench-loadgen:1
       resources: { requests: { cpu: "4", memory: 4Gi }, limits: { cpu: "7", memory: 6Gi } }
+      volumeMounts:
+        - { name: tmp, mountPath: /tmp }
+  volumes:
+    - { name: tmp, emptyDir: {} }

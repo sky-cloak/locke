@@ -23,15 +23,12 @@ import org.testcontainers.utility.MountableFile;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 
 /**
- * Spins a TLS-enabled Redis container using the pre-baked PEM fixtures in
- * {@code src/test/resources/tls/}. The fixtures are copied to a JUnit-friendly
- * temp directory and bind-mounted into the container at {@code /tls/}.
+ * Spins a TLS-enabled Redis container using certificates from {@link TlsTestCertificates},
+ * generated into a temp directory and copied into the container at {@code /tls/}.
  *
  * <p>Redis is started with {@code --tls-port 6379 --port 0} (TLS only; plaintext
  * disabled) and {@code --tls-auth-clients no} (mTLS is out of scope for phase 1).</p>
@@ -45,14 +42,12 @@ public final class RedisTlsTestContainer {
     private Path tlsDir;
     private Path caFile;
 
-    public void start() throws IOException {
-        // Copy fixtures from the classpath into a temp dir so Testcontainers can mount them
-        // by path. The Locke test JAR doesn't expose `src/test/resources/tls` as a directory
-        // at runtime when run from a packaged tree, so the copy is the robust path.
+    public void start() throws Exception {
         tlsDir = Files.createTempDirectory("locke-tls-it");
-        Path serverCrt = copyResource("tls/server.crt", tlsDir.resolve("server.crt"));
-        Path serverKey = copyResource("tls/server.key", tlsDir.resolve("server.key"));
-        caFile = copyResource("tls/ca.crt", tlsDir.resolve("ca.crt"));
+        TlsTestCertificates certificates = TlsTestCertificates.generate(tlsDir);
+        Path serverCrt = certificates.serverCert();
+        Path serverKey = certificates.serverKey();
+        caFile = certificates.caCert();
 
         container = new GenericContainer<>(DockerImageName.parse(REDIS_IMAGE))
                 .withExposedPorts(TLS_PORT)
@@ -67,16 +62,6 @@ public final class RedisTlsTestContainer {
                         "--tls-ca-cert-file", "/tls/ca.crt",
                         "--tls-auth-clients", "no");
         container.start();
-    }
-
-    private static Path copyResource(String classpath, Path dest) throws IOException {
-        try (InputStream in = RedisTlsTestContainer.class.getClassLoader().getResourceAsStream(classpath)) {
-            if (in == null) {
-                throw new IOException("Missing test resource: " + classpath);
-            }
-            Files.copy(in, dest, StandardCopyOption.REPLACE_EXISTING);
-        }
-        return dest;
     }
 
     public String host() {

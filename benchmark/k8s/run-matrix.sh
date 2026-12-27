@@ -60,9 +60,9 @@ esac
 case "$WHAT" in
   write|all)
     log "WRITE VARIANT (auth + user-create + realm-invalidation)"
-    kubectl cp "$HERE/write-load.sh" "$NS/loadgen:/write-load.sh" 2>/dev/null
-    bring_up kc-b3; echo "  Locke:";      kubectl exec -n "$NS" loadgen -- sh /write-load.sh kc-b3 160 150 10 2>&1 | grep -E 'WRITELOAD|KCBRESULT'
-    bring_up kc-a3; echo "  Infinispan:"; kubectl exec -n "$NS" loadgen -- sh /write-load.sh kc-a3 160 150 10 2>&1 | grep -E 'WRITELOAD|KCBRESULT' ;;
+    kubectl cp "$HERE/write-load.sh" "$NS/loadgen:/tmp/write-load.sh" 2>/dev/null
+    bring_up kc-b3; echo "  Locke:";      kubectl exec -n "$NS" loadgen -- sh /tmp/write-load.sh kc-b3 160 150 10 2>&1 | grep -E 'WRITELOAD|KCBRESULT'
+    bring_up kc-a3; echo "  Infinispan:"; kubectl exec -n "$NS" loadgen -- sh /tmp/write-load.sh kc-a3 160 150 10 2>&1 | grep -E 'WRITELOAD|KCBRESULT' ;;
 esac
 case "$WHAT" in
   resilience|all)
