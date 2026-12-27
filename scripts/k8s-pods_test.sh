@@ -18,6 +18,9 @@ NS=locke-bench
 CLUSTER=pods-test
 KCB_VERSION=26.6.0-SNAPSHOT
 KCB_URL="https://github.com/keycloak/keycloak-benchmark/releases/download/$KCB_VERSION"
+# The release assets can be replaced under the same name, so their content is pinned here.
+KCB_DATASET_SHA256=05bed247d2e0b721cf1b5b8fb5781a063bce031e39bd9aaf3e3169a4d64df745
+KCB_DIST_SHA256=3db1320ce84a5dacddce51ada3b9d21420cdc40307ba1954647c9b5de2387ce8
 REG=ghcr.io/sky-cloak
 WORK="$(mktemp -d)"
 export KUBECONFIG="$WORK/kubeconfig"
@@ -57,10 +60,8 @@ retry(){ # <command...>
 }
 rolled_out(){ k rollout status "$1" --timeout=600s; }
 start(){ k scale sts "$1" --replicas=1; rolled_out "sts/$1"; }
-stop(){
-  k scale sts "$1" --replicas=0
-  while [ -n "$(k get pods -l "app=$1" -o name)" ]; do sleep 5; done
-}
+gone(){ local pods; pods=$(k get pods -l "app=$1" -o name) && [ -z "$pods" ]; }
+stop(){ k scale sts "$1" --replicas=0; retry gone "$1"; }
 
 stores_ready(){
   rolled_out deploy/postgres
@@ -92,7 +93,12 @@ load(){ # <service>, with the bench realm already imported
 
 say "build the bench images"
 curl -fsSL -o "$WORK/dataset.jar" "$KCB_URL/keycloak-benchmark-dataset-$KCB_VERSION.jar"
-curl -fsSL "$KCB_URL/keycloak-benchmark-$KCB_VERSION.tar.gz" | tar xz -C "$WORK"
+curl -fsSL -o "$WORK/kcb.tar.gz" "$KCB_URL/keycloak-benchmark-$KCB_VERSION.tar.gz"
+sha256sum -c <<SUMS
+$KCB_DATASET_SHA256  $WORK/dataset.jar
+$KCB_DIST_SHA256  $WORK/kcb.tar.gz
+SUMS
+tar xzf "$WORK/kcb.tar.gz" -C "$WORK"
 cp -R "$BENCH/images" "$WORK/images"
 cp "$WORK/dataset.jar" "$WORK/images/dataset.jar"
 cp "$WORK/keycloak-benchmark-$KCB_VERSION/lib/keycloak-benchmark-$KCB_VERSION.jar" "$WORK/images/kcb.jar"

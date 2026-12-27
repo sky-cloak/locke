@@ -127,7 +127,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          files="$(gh pr diff "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --name-only)"
+          files="$(gh api -X GET --paginate "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --jq '.[].filename')"
           if grep -qE '^(operator/|\.github/workflows/locke-pr\.yml$)' <<<"$files"; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
