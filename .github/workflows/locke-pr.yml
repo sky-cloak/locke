@@ -42,6 +42,11 @@ jobs:
         run: >-
           ./mvnw -pl model/redis -B test -Dtest='*Test'
           -Dsurefire.reportFormat=plain -Dapi.version=1.44
+      # The run above ends on other classes, so repeat these results where the job log ends.
+      - name: Name the container test results
+        run: >-
+          grep -hE '^org\.keycloak\..*\.(RedisClientManager|RedisConnectionProvider|RedisTlsClientManager|RedisGetDelLegacyVersion|RedisGetDelConcurrency)Test\.'
+          model/redis/target/surefire-reports/*.txt
 
   # Behavioral-parity gate (docs/adr/0004): upstream's model conformance tests
   # run against the Redis backend. Any provider disabled-without-replacement or
