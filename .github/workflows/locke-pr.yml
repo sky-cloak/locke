@@ -1,6 +1,7 @@
 # Locke: PR build, test, and benchmark.
 # Builds the redis module + dist, runs its tests, then runs a short clustered
-# benchmark and comments the throughput parity vs vanilla on the PR.
+# benchmark and comments the throughput parity vs vanilla on the PR. A pull request
+# that changes the operator also runs the operator tests.
 name: locke-pr
 
 on:
@@ -42,11 +43,11 @@ jobs:
         run: >-
           ./mvnw -pl model/redis -B test -Dtest='*Test'
           -Dsurefire.reportFormat=plain -Dapi.version=1.44
-      # The run above ends on other classes, so repeat these results where the job log ends.
-      - name: Name the container test results
-        run: >-
-          grep -hE '^org\.keycloak\..*\.(RedisClientManager|RedisConnectionProvider|RedisTlsClientManager|RedisGetDelLegacyVersion|RedisGetDelConcurrency)Test\.'
-          model/redis/target/surefire-reports/*.txt
+      # One line per test and class, by source directory, where the job log ends.
+      - name: Name the redis test results
+        run: |
+          ./scripts/name-test-results_test.sh
+          ./scripts/name-test-results.sh model/redis model/redis/target/surefire-reports
 
   # Behavioral-parity gate (docs/adr/0004): upstream's model conformance tests
   # run against the Redis backend. Any provider disabled-without-replacement or
@@ -118,3 +119,62 @@ jobs:
           else
             gh pr comment "${{ github.event.pull_request.number }}" --body "Benchmark produced no parity file. Check the workflow logs."
           fi
+
+      # The operator tests deploy real pods, among them the test database, and take far
+      # longer than the rest of this workflow, so only operator changes run them.
+      - name: Check for operator changes
+        id: operator
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          files="$(gh pr diff "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --name-only)"
+          if grep -qE '^(operator/|\.github/workflows/locke-pr\.yml$)' <<<"$files"; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Kubernetes for the operator tests
+        if: steps.operator.outputs.changed == 'true'
+        uses: manusa/actions-setup-minikube@001b9f30165b2a875b835ec5183ced75b94bc269 # v2.19.0
+        with:
+          minikube version: v1.38.0
+          kubernetes version: v1.35.0
+          github token: ${{ secrets.GITHUB_TOKEN }}
+          driver: docker
+          start args: --addons=ingress --memory=4096 --cni calico --cpus=max
+
+      - name: Build the images the operator tests deploy
+        if: steps.operator.outputs.changed == 'true'
+        run: |
+          eval "$(minikube -p minikube docker-env)"
+          (cd quarkus/container && docker build --build-arg KEYCLOAK_DIST="$(ls keycloak-*.tar.gz)" -t keycloak:operator-test .)
+          operator/scripts/build-testing-docker-images.sh operator-test keycloak custom-keycloak
+          ./mvnw -B --no-transfer-progress -Poperator -pl :keycloak-operator -am -DskipTests install
+
+      # Maven output goes to a file to keep the job log short; its end is shown on failure.
+      - name: Test the operator against a local API server
+        if: steps.operator.outputs.changed == 'true'
+        run: |
+          ./mvnw -B --no-transfer-progress -Poperator -pl :keycloak-operator verify \
+            > "$RUNNER_TEMP/operator-local.log" 2>&1 \
+            || { tail -n 500 "$RUNNER_TEMP/operator-local.log"; exit 1; }
+          mv operator/target/surefire-reports "$RUNNER_TEMP/operator-local-reports"
+
+      - name: Test the operator in the cluster
+        if: steps.operator.outputs.changed == 'true'
+        run: |
+          eval "$(minikube -p minikube docker-env)"
+          ./mvnw -B --no-transfer-progress -Poperator -pl :keycloak-operator verify \
+            -Dquarkus.container-image.build=true \
+            -Dquarkus.kubernetes.image-pull-policy=IfNotPresent \
+            -Dkc.operator.keycloak.image=keycloak:operator-test \
+            -Dquarkus.kubernetes.env.vars.kc-operator-keycloak-image-pull-policy=Never \
+            -Dtest.operator.custom.image=custom-keycloak:operator-test \
+            -Dtest.operator.deployment=remote \
+            > "$RUNNER_TEMP/operator-remote.log" 2>&1 \
+            || { tail -n 500 "$RUNNER_TEMP/operator-remote.log"; exit 1; }
+
+      - name: Name the operator test results
+        if: ${{ !cancelled() && steps.operator.outputs.changed == 'true' }}
+        run: >-
+          ./scripts/name-test-results.sh operator
+          "$RUNNER_TEMP/operator-local-reports" operator/target/surefire-reports
