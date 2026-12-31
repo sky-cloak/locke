@@ -89,7 +89,7 @@ jobs:
       - name: Run clustered parity sweep (short)
         run: |
           cd benchmark/load-test/scripts
-          ./clustered-throughput-sweep.sh "20" 30 || true
+          ./clustered-throughput-sweep.sh "20" 30
 
       - name: Comment parity on PR
         env:
