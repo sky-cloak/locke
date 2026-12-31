@@ -11,8 +11,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [26.8.4-1] - 2026-12-22
 
 ### Changed
-- Built from Keycloak 26.8.4. See the upstream release notes. This release also covers
-  26.8.2 and 26.8.3, which Locke never released.
+- Built from Keycloak 26.8.4, which includes security fixes. See the upstream release notes.
+  This release also covers 26.8.2 and 26.8.3, which Locke never released.
+- Not a rolling upgrade from 26.8.1: stop all nodes before you start the new version. See
+  [the upstream changes in 26.8.2](./docs/documentation/upgrading/topics/changes/changes-26_8_2.adoc).
+- Your own clients that call the Admin REST API need the client scope `kc-admin-api`. See the
+  same page.
 - The Redis backend rebased onto 26.8.4. The only conflicts were upstream workflow files
   Locke does not ship. One new SPI method to implement:
   `AuthenticationSessionModel.resetAuthentication()`.

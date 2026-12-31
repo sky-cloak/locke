@@ -86,7 +86,9 @@ ElastiCache/MemoryDB, Azure Cache for Redis, GCP Memorystore.
   because there is no JGroups version handshake to break, whereas the embedded
   path would otherwise want a brief planned restart (Keycloak starts in well
   under 10 seconds). Keycloak does not guarantee no-downtime minor upgrades in
-  general, so this is one fewer constraint, not a blanket promise. Full
+  general, so this is one fewer constraint, not a blanket promise. The upgrade from
+  26.8.1 to 26.8.4, for example, is not a rolling one: stop all nodes first, see
+  [CHANGELOG.md](./CHANGELOG.md). Full
   methodology and numbers in
   [benchmark/k8s/REPORT.md](./benchmark/k8s/REPORT.md).
 
