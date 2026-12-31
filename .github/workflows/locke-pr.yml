@@ -91,6 +91,13 @@ jobs:
           cd benchmark/load-test/scripts
           ./clustered-throughput-sweep.sh "20" 30
 
+      - name: Show a server's log when a stack did not start
+        if: failure()
+        run: |
+          for stack in A3-ispn-3pod B3-redis-3pod; do
+            docker compose -f "benchmark/compose/$stack.yml" logs --tail=200 keycloak1
+          done
+
       - name: Comment parity on PR
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

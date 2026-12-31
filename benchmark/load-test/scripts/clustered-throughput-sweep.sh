@@ -80,6 +80,8 @@ run_stack(){
     sleep 3
   done
   [ "$verify" = "yes" ] && verify_cluster "$proj"
+  # B3 only: every server listens on this channel, so the count says how many of them use this Redis.
+  [ "$stack" = "B3" ] && log "servers listening on Redis: $(docker compose -f "$COMPOSE/$file" exec -T redis redis-cli pubsub numsub kc:l1:invalidate | tail -1)"
   docker compose -f "$COMPOSE/$file" ps > "$OUT/$stack-containers.txt"
 
   for ups in $LOADS; do
