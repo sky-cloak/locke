@@ -10,20 +10,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [26.8.4-1] - 2026-12-22
 
+### Upgrading from 26.8.1
+- Back up the database first. Going back to 26.8.1 means restoring that backup.
+- This is not a rolling upgrade: stop all nodes before you start the new version. See
+  [the upstream changes in 26.8.2](./docs/documentation/upgrading/topics/changes/changes-26_8_2.adoc).
+- Leave Redis as it is. Emptying it is safe too, but only while all nodes are down; people
+  with an open sign-in page then start again.
+- Your own clients that call the Admin REST API need the client scope `kc-admin-api`. See the
+  same upstream page.
+- The first start updates every realm, so it takes longer with many realms.
+- Shortly after the start, a background job fills in the remember-me value of older session
+  rows that have none, 512 rows at a time.
+
 ### Changed
 - Built from Keycloak 26.8.4, which includes security fixes. See the upstream release notes.
   This release also covers 26.8.2 and 26.8.3, which Locke never released.
-- Not a rolling upgrade from 26.8.1: stop all nodes before you start the new version. See
-  [the upstream changes in 26.8.2](./docs/documentation/upgrading/topics/changes/changes-26_8_2.adoc).
-- Your own clients that call the Admin REST API need the client scope `kc-admin-api`. See the
-  same page.
 - The Redis backend rebased onto 26.8.4. The only conflicts were upstream workflow files
   Locke does not ship. One new SPI method to implement:
   `AuthenticationSessionModel.resetAuthentication()`.
 - The Redis authentication session now rejects changing the selected user without a reset
   (`AuthenticationSessionUtils.validateUserChange`), as upstream does for Infinispan.
 - Persisted revoked tokens are preloaded into Redis using the current time per record, so
-  tokens that expire during a long scan are skipped (mirrors upstream 26.8.4).
+  tokens that expire during a long scan are skipped.
 
 ### Fixed
 - Group membership metadata was dropped when a user joined a group through the Redis user

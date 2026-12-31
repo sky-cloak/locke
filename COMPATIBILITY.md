@@ -44,6 +44,12 @@ When `KC_CACHE=redis`, the cache SPIs are served by the Redis backend. Everythin
 outside the cache layer (database, tokens, admin REST, theming, federation) is
 unchanged.
 
+### Known differences in Redis mode
+
+- Lightweight users (the experimental feature `transient-users`) are not supported.
+- Redis has to keep its data: run it with persistence on and with
+  `maxmemory-policy noeviction`.
+
 ## Support window
 
 - The **current** Locke line tracks the Keycloak version it is built from.

@@ -31,8 +31,7 @@ import org.keycloak.models.session.RevokedTokenPersisterProvider;
  * {@code maxmemory-policy}, a failover that drops an unreplicated write, or a cache
  * tier without persistence would silently un-revoke a token. So revocations are also
  * written through to {@link RevokedTokenPersisterProvider}, and the factory reloads them
- * into an emptied keyspace at startup. Same contract as upstream, including its limit: a
- * revocation evicted while the server runs is not restored until the next restart.
+ * into an emptied keyspace at startup.
  */
 public class RedisSingleUseObjectProvider implements SingleUseObjectProvider {
 
