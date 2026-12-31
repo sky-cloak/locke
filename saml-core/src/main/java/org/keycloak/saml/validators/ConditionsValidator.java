@@ -56,6 +56,11 @@ public class ConditionsValidator {
         protected abstract Result joinResult(Result otherResult);
     };
 
+    public interface OneTimeUseHandler {
+
+        boolean validate(String assertionId);
+    }
+
     public static class Builder {
 
         private final String assertionId;
@@ -67,6 +72,10 @@ public class ConditionsValidator {
         private int clockSkewInMillis = 0;
 
         private final Set<URI> allowedAudiences = new HashSet<>();
+
+        private boolean rejectProxyRestriction = false;
+
+        private OneTimeUseHandler oneTimeUseHandler;
 
         public Builder(String assertionId, CommonConditionsType conditions, DestinationValidator destinationValidator) {
             this.assertionId = assertionId;
@@ -84,8 +93,18 @@ public class ConditionsValidator {
             return this;
         }
 
+        public Builder rejectProxyRestriction(boolean rejectProxyRestriction) {
+            this.rejectProxyRestriction = rejectProxyRestriction;
+            return this;
+        }
+
+        public Builder oneTimeUseHandler(OneTimeUseHandler oneTimeUseHandler) {
+            this.oneTimeUseHandler = oneTimeUseHandler;
+            return this;
+        }
+
         public ConditionsValidator build() {
-            return new ConditionsValidator(assertionId, conditions, clockSkewInMillis, allowedAudiences, destinationValidator);
+            return new ConditionsValidator(assertionId, conditions, clockSkewInMillis, allowedAudiences, destinationValidator, rejectProxyRestriction, oneTimeUseHandler);
         }
 
     }
@@ -106,12 +125,18 @@ public class ConditionsValidator {
 
     private int proxyRestrictionsCount = 0;
 
-    private ConditionsValidator(String assertionId, CommonConditionsType conditions, int clockSkewInMillis, Set<URI> allowedAudiences, DestinationValidator destinationValidator) {
+    private final boolean rejectProxyRestriction;
+
+    private final OneTimeUseHandler oneTimeUseHandler;
+
+    private ConditionsValidator(String assertionId, CommonConditionsType conditions, int clockSkewInMillis, Set<URI> allowedAudiences, DestinationValidator destinationValidator, boolean rejectProxyRestriction, OneTimeUseHandler oneTimeUseHandler) {
         this.assertionId = assertionId;
         this.conditions = conditions;
         this.clockSkewInMillis = clockSkewInMillis;
         this.allowedAudiences = allowedAudiences;
         this.destinationValidator = destinationValidator;
+        this.rejectProxyRestriction = rejectProxyRestriction;
+        this.oneTimeUseHandler = oneTimeUseHandler;
     }
 
     public boolean isValid() {
@@ -220,6 +245,11 @@ public class ConditionsValidator {
             return Result.INVALID;
         }
 
+        if (oneTimeUseHandler != null && !oneTimeUseHandler.validate(assertionId)) {
+            LOG.infof("Assertion %s with a <OneTimeUse/> condition was rejected as already used or too old.", assertionId);
+            return Result.INVALID;
+        }
+
         return Result.VALID;        // See line 963 of spec
     }
 
@@ -232,6 +262,11 @@ public class ConditionsValidator {
 
         if (proxyRestrictionsCount > 1) {   // line 992
             LOG.info("Invalid conditions: Multiple <ProxyRestriction/> conditions found.");
+            return Result.INVALID;
+        }
+
+        if (rejectProxyRestriction) {
+            LOG.debugf("Invalid conditions: assertion %s carries an unsupported <ProxyRestriction/> condition", assertionId);
             return Result.INVALID;
         }
 

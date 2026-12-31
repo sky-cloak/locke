@@ -1,6 +1,6 @@
 {
   "name": "@keycloak/keycloak-ui-shared",
-  "version": "26.8.1",
+  "version": "26.8.3",
   "type": "module",
   "main": "./dist/keycloak-ui-shared.js",
   "types": "./dist/keycloak-ui-shared.d.ts",
@@ -28,8 +28,10 @@
         "../keycloak-admin-client:build"
       ],
       "files": [
+        "package.json",
         "src",
         "tsconfig.json",
+        "../../tsconfig.json",
         "vite.config.ts"
       ],
       "output": [

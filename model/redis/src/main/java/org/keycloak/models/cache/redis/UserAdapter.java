@@ -23,6 +23,7 @@ import org.keycloak.models.ClientModel;
 import org.keycloak.models.GroupModel;
 import org.keycloak.models.GroupModel.Type;
 import org.keycloak.models.KeycloakSession;
+import org.keycloak.models.MembershipMetadata;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.RoleModel;
 import org.keycloak.models.SubjectCredentialManager;
@@ -438,7 +439,8 @@ public class UserAdapter implements CachedUserModel {
                 }
             }
 
-            if (groups != null) {
+            // don't replace the groups from the store with the partial result collected before a missing group
+            if (updated == null && groups != null) {
                 result = groups.stream();
             }
         }
@@ -454,9 +456,13 @@ public class UserAdapter implements CachedUserModel {
 
     @Override
     public void joinGroup(GroupModel group) {
-        getDelegateForUpdate();
-        updated.joinGroup(group);
+        joinGroup(group, null);
+    }
 
+    @Override
+    public void joinGroup(GroupModel group, MembershipMetadata metadata) {
+        getDelegateForUpdate();
+        updated.joinGroup(group, metadata);
     }
 
     @Override

@@ -8,6 +8,17 @@ the Percona Server / Amazon Corretto convention.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Changed
+- Built from Keycloak 26.8.3. See the upstream release notes.
+
+### Security
+- Includes the security fixes of Keycloak 26.8.2 and 26.8.3.
+- The Redis backend follows upstream: the user selected in an authentication session cannot
+  change without resetting the authentication, a credential replaced only if unchanged also
+  clears the cached user, and federated identity cache keys escape their delimiter.
+
 ## [26.8.1-1] - 2026-10-23
 
 ### Changed

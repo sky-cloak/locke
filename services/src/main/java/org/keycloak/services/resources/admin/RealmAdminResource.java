@@ -286,7 +286,9 @@ public class RealmAdminResource {
     }
 
     private void addDefaultClientScope(String clientScopeId, boolean defaultScope) {
-        auth.clients().requireManageClientScopes();
+        // Realm-wide configuration affecting every newly created client, so manage-realm is required
+        // rather than the manage-clients level needed to manage an individual client scope.
+        auth.realm().requireManageRealm();
 
         ClientScopeModel clientScope = realm.getClientScopeById(clientScopeId);
         if (clientScope == null) {
@@ -317,7 +319,8 @@ public class RealmAdminResource {
         @APIResponse(responseCode = "404", description = "Not Found")
     })
     public void removeDefaultDefaultClientScope(@PathParam("clientScopeId") String clientScopeId) {
-        auth.clients().requireManageClientScopes();
+        // See addDefaultClientScope - realm-wide configuration requires manage-realm.
+        auth.realm().requireManageRealm();
 
         ClientScopeModel clientScope = realm.getClientScopeById(clientScopeId);
         if (clientScope == null) {
@@ -791,7 +794,7 @@ public class RealmAdminResource {
             for (Map.Entry<String, Long> entry : activeCount.entrySet()) {
                 Map<String, String> map = new HashMap<>();
                 ClientModel client = realm.getClientById(entry.getKey());
-                if (client == null)
+                if (client == null || !auth.clients().canView(client))
                     continue;
                 map.put("id", client.getId());
                 map.put("clientId", client.getClientId());
@@ -807,7 +810,7 @@ public class RealmAdminResource {
                 if (map == null) {
                     map = new HashMap<>();
                     ClientModel client = realm.getClientById(entry.getKey());
-                    if (client == null)
+                    if (client == null || !auth.clients().canView(client))
                         continue;
                     map.put("id", client.getId());
                     map.put("clientId", client.getClientId());
@@ -1316,6 +1319,7 @@ public class RealmAdminResource {
         }
         auth.groups().requireView(found);
         GroupRepresentation groupRep = ModelToRepresentation.toRepresentation(found, true);
+        GroupUtils.filterRolesInRepresentation(groupRep, realm, session, auth);
         return GroupUtils.populateSubGroupCount(found, groupRep);
     }
 

@@ -47,6 +47,7 @@ import org.keycloak.protocol.AbstractLoginProtocolFactory;
 import org.keycloak.protocol.LoginProtocol;
 import org.keycloak.protocol.oidc.mappers.AcrProtocolMapper;
 import org.keycloak.protocol.oidc.mappers.AddressMapper;
+import org.keycloak.protocol.oidc.mappers.AdminApiAudienceMapper;
 import org.keycloak.protocol.oidc.mappers.AllowedWebOriginsProtocolMapper;
 import org.keycloak.protocol.oidc.mappers.AudienceResolveProtocolMapper;
 import org.keycloak.protocol.oidc.mappers.FullNameMapper;
@@ -72,6 +73,7 @@ import org.keycloak.services.managers.AuthenticationManager;
 
 import org.jboss.logging.Logger;
 
+import static org.keycloak.models.Constants.KEYCLOAK_ADMIN_API_SCOPE;
 import static org.keycloak.models.ImpersonationSessionNote.IMPERSONATOR_ID;
 import static org.keycloak.models.ImpersonationSessionNote.IMPERSONATOR_USERNAME;
 import static org.keycloak.protocol.oidc.OIDCProviderConfig.DEFAULT_ADDITIONAL_REQ_PARAMS_FAIL_FAST;
@@ -503,6 +505,7 @@ public class OIDCLoginProtocolFactory extends AbstractLoginProtocolFactory {
         addAcrClientScope(newRealm);
         addBasicClientScope(newRealm);
         addServiceAccountClientScope(newRealm);
+        addAdminApiClientScope(newRealm);
 
         if (Profile.isFeatureEnabled(Profile.Feature.ORGANIZATION)) {
             ClientScopeModel organizationScope = newRealm.addClientScope(OAuth2Constants.ORGANIZATION);
@@ -637,6 +640,23 @@ public class OIDCLoginProtocolFactory extends AbstractLoginProtocolFactory {
             logger.debugf("Client scope '%s' already exists in realm '%s'. Skip creating it.", BASIC_SCOPE, newRealm.getName());
         }
         return basicScope;
+    }
+
+    public ClientScopeModel addAdminApiClientScope(RealmModel newRealm) {
+        ClientScopeModel scope = KeycloakModelUtils.getClientScopeByName(newRealm, KEYCLOAK_ADMIN_API_SCOPE);
+        if (scope == null) {
+            scope = newRealm.addClientScope(KEYCLOAK_ADMIN_API_SCOPE);
+            scope.setDescription("Grants access to the Keycloak Admin REST API by adding its required audience to the token");
+            scope.setDisplayOnConsentScreen(false);
+            scope.setConsentScreenText("");
+            scope.setIncludeInTokenScope(true);
+            scope.setProtocol(OIDCLoginProtocol.LOGIN_PROTOCOL);
+            scope.addProtocolMapper(AdminApiAudienceMapper.createMapper("admin-api-audience", true, true, true));
+        } else {
+            logger.debugf("Client scope '%s' already exists in realm '%s'. Skip creating it.", KEYCLOAK_ADMIN_API_SCOPE, newRealm.getName());
+        }
+
+        return scope;
     }
 
     public ClientScopeModel addServiceAccountClientScope(RealmModel newRealm) {
@@ -796,7 +816,7 @@ public class OIDCLoginProtocolFactory extends AbstractLoginProtocolFactory {
                     .name(CONFIG_OIDC_REQ_PARAMS_DEFAULT_MAX_SIZE)
                     .type("int")
                     .helpText("Maximum default length of the standard OIDC parameter sent to the OIDC authentication or token endpoints. This applies to most of the standard parameters like for example 'state', 'nonce' etc." +
-                            " The exception is 'login_hint' parameter, which has maximum length of 255 characters.")
+                            " The exceptions are the 'login_hint' parameter, which has maximum length of 255 characters, and the 'request_uri' parameter, which has maximum length of 512 characters.")
                     .defaultValue(DEFAULT_REQ_PARAMS_DEFAULT_MAX_SIZE)
                     .add()
                 .property()
@@ -821,13 +841,14 @@ public class OIDCLoginProtocolFactory extends AbstractLoginProtocolFactory {
                 .property()
                     .name(CONFIG_OIDC_ADD_REQ_PARAMS_MAX_SIZE)
                     .type("int")
-                    .helpText("Maximum size of single additional request parameter value See '" + CONFIG_OIDC_ADD_REQ_PARAMS_MAX_NUMBER + "' for more details about additional request parameters")
+                    .helpText("Maximum size of single additional request parameter name or value. See '" + CONFIG_OIDC_ADD_REQ_PARAMS_MAX_NUMBER + "' for more details about additional request parameters")
                     .defaultValue(DEFAULT_ADDITIONAL_REQ_PARAMS_MAX_SIZE)
                     .add()
                 .property()
                     .name(CONFIG_OIDC_ADD_REQ_PARAMS_MAX_OVERALL_SIZE)
                     .type("int")
-                    .helpText("Maximum size of all additional request parameters values together. See '" + CONFIG_OIDC_ADD_REQ_PARAMS_MAX_NUMBER + "' for more details about additional request parameters")
+                    .helpText("Maximum size of all additional request parameters names and values together. See '" + CONFIG_OIDC_ADD_REQ_PARAMS_MAX_NUMBER + "' for more details about additional request parameters." +
+                            " The pushed authorization request endpoint applies this limit to all the parameters that it stores. By default the limit is Integer.MAX_VALUE, which means that the total size of a request is not limited.")
                     .defaultValue(DEFAULT_ADDITIONAL_REQ_PARAMS_MAX_OVERALL_SIZE)
                     .add()
                 .property()

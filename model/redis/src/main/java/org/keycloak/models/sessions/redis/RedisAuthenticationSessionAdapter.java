@@ -10,6 +10,7 @@ import org.keycloak.models.ClientModel;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.UserModel;
+import org.keycloak.models.session.AuthenticationSessionUtils;
 import org.keycloak.models.sessions.redis.entities.RedisAuthenticationSessionEntity;
 import org.keycloak.sessions.AuthenticationSessionModel;
 import org.keycloak.sessions.RootAuthenticationSessionModel;
@@ -72,11 +73,19 @@ public class RedisAuthenticationSessionAdapter implements AuthenticationSessionM
 
     @Override
     public void setAuthenticatedUser(UserModel user) {
+        AuthenticationSessionUtils.validateUserChange(entity.getAuthUserId(), user);
         entity.setAuthUserId(user == null ? null : user.getId());
         update();
         if (user != null) {
             parent.onChildAuthenticated(user.getId());
         }
+    }
+
+    @Override
+    public void resetAuthentication() {
+        entity.setAuthUserId(null);
+        AuthenticationSessionUtils.clearAuthenticationProgress(session, this);
+        update();
     }
 
     @Override
